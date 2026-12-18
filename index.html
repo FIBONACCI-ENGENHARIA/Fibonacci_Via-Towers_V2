@@ -393,6 +393,41 @@
   }
   .sala-head h3{margin:0;font-size:14px;font-weight:700;color:var(--text);}
   .sala-head .sala-count{font-size:12px;color:var(--text-secondary);}
+  .team-move{display:inline-flex;gap:4px;margin-left:auto;margin-right:10px;}
+  .team-move button{
+    width:28px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--card);
+    color:var(--text);font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .team-move button:hover:not(:disabled){border-color:var(--gold);color:var(--gold);}
+  .team-move button:disabled{opacity:0.35;cursor:default;}
+  .sala-board.organizing .sala-card{outline:2px dashed var(--gold);outline-offset:2px;}
+  .sala-board.organizing .sala-head{cursor:grab;}
+  .sala-card.dragging{opacity:0.45;}
+  .sala-card.drag-over{outline:3px solid var(--gold) !important;}
+  .organize-hint{
+    font-size:12.5px;color:var(--text-secondary);margin:0 0 10px;padding:8px 12px;background:var(--card-alt);
+    border:1px solid var(--border);border-radius:8px;
+  }
+  .period-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;}
+  .period-row .mode-btn{flex:0 0 auto;padding:6px 10px;}
+  .period-label{font-size:13px;font-weight:700;color:var(--gold);margin-left:4px;}
+  .mini-cal{border:1px solid var(--border);border-radius:10px;padding:8px;max-width:300px;background:var(--card);}
+  .mini-cal-head{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:13px;margin-bottom:6px;color:var(--text);}
+  .mini-cal-head button{background:transparent;border:1px solid var(--border);border-radius:6px;width:28px;height:26px;cursor:pointer;color:var(--text);}
+  .mini-cal-head button:hover{border-color:var(--gold);color:var(--gold);}
+  .mini-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px 0;}
+  .mini-cal-dow{font-size:10.5px;font-weight:700;color:var(--text-secondary);text-align:center;padding:2px 0 4px;}
+  .mini-cal-day{height:30px;border:none;background:transparent;border-radius:6px;font-size:12.5px;color:var(--text);cursor:pointer;font-family:inherit;}
+  .mini-cal-day:hover{background:var(--card-alt);}
+  .mini-cal-day.out{color:var(--text-secondary);opacity:.55;}
+  .mini-cal-day.in-range{background:var(--chip-bg);border-radius:0;}
+  .mini-cal-day.edge{background:var(--gold);color:#fff;font-weight:700;border-radius:6px;opacity:1;}
+  .mini-cal-day.today:not(.edge){box-shadow:inset 0 0 0 1px var(--gold);}
+  .copy-checks{display:flex;flex-wrap:wrap;gap:6px 16px;}
+  .copy-check{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;cursor:pointer;margin:0;}
+  .copy-check input{width:16px;height:16px;accent-color:var(--gold);}
+  .copy-preview{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;resize:vertical;}
+  .archive-btn.organize-btn.active{background:var(--gold);border-color:var(--gold);color:#fff;}
   .task-list{list-style:none;margin:0;padding:6px 8px;}
   .task-item{
     display:flex;align-items:flex-start;gap:10px;padding:9px 8px;border-radius:6px;
@@ -693,7 +728,7 @@ const STORAGE_KEY = 'checklist:obras-fibonacci';
 // Muda a cada vez que a estrutura da página é atualizada. Na primeira vez que
 // uma versão nova abre, o app guarda uma cópia de segurança dos dados ANTES
 // de mexer em qualquer coisa.
-const APP_VERSION = '2026-10-27-b';
+const APP_VERSION = '2026-12-18-b';
 
 // dados originais levantados (sala -> funcionario -> [tarefas])
 const BASE_SEED = {
@@ -1060,6 +1095,7 @@ async function loadStoredPayload(){
         dates: decodeKeyedMapFromFirebase(raw.dates),
         baseTemplate: raw.baseTemplate,
         projectDocs: decodeKeyedMapFromFirebase(raw.projectDocs),
+        teamOrder: decodeKeyedMapFromFirebase(raw.teamOrder),
         orphanDone: decodeKeyedMapFromFirebase(raw.orphanDone),
         orphanSchedule: decodeScheduleFromFirebase(raw.orphanSchedule),
         appVersion: raw.appVersion,
@@ -1130,6 +1166,7 @@ async function writeStoredPayload(payload){
       dates: encodeKeyedMapForFirebase(payload.dates),
       baseTemplate: payload.baseTemplate,
       projectDocs: encodeKeyedMapForFirebase(payload.projectDocs),
+      teamOrder: encodeKeyedMapForFirebase(payload.teamOrder),
       orphanDone: encodeKeyedMapForFirebase(payload.orphanDone),
       orphanSchedule: encodeScheduleForFirebase(payload.orphanSchedule),
       appVersion: payload.appVersion,
@@ -1204,6 +1241,7 @@ function buildPayload(state){
     dates: state.dates,
     baseTemplate: state.baseTemplate,
     projectDocs: state.projectDocs,
+    teamOrder: state.teamOrder,
     subitems: state.subitems,
     orphanDone: state.orphanDone,
     orphanSchedule: state.orphanSchedule,
@@ -1230,6 +1268,7 @@ async function loadState(){
   let storedDates = {};
   let storedBaseTemplate = [];
   let storedProjectDocs = {};
+  let storedTeamOrder = {};
   let storedOrphanDone = {};
   let storedOrphanSchedule = {};
   let storedAppVersion = null;
@@ -1258,6 +1297,7 @@ async function loadState(){
     if (parsed && parsed.dates) storedDates = normalizeDates(parsed.dates);
     if (parsed && parsed.baseTemplate) storedBaseTemplate = normalizeBaseTemplate(parsed.baseTemplate);
     if (parsed && parsed.projectDocs) storedProjectDocs = normalizeProjectDocs(parsed.projectDocs);
+    if (parsed && parsed.teamOrder) storedTeamOrder = normalizeTeamOrder(parsed.teamOrder);
     if (parsed && parsed.orphanDone) storedOrphanDone = JSON.parse(JSON.stringify(parsed.orphanDone));
     if (parsed && parsed.orphanSchedule) storedOrphanSchedule = JSON.parse(JSON.stringify(parsed.orphanSchedule));
     if (parsed && parsed.appVersion) storedAppVersion = parsed.appVersion;
@@ -1336,7 +1376,7 @@ async function loadState(){
     hiddenTasks: storedHiddenTasks, purchaseStatus: storedPurchaseStatus,
     customSalas: storedCustomSalas, projectLinks: storedProjectLinks,
     materialDependency: storedMaterialDependency,
-    priority: storedPriority, future: storedFuture, progress: storedProgress, dates: storedDates, baseTemplate: storedBaseTemplate, projectDocs: storedProjectDocs, subitems: storedSubitems,
+    priority: storedPriority, teamOrder: storedTeamOrder, future: storedFuture, progress: storedProgress, dates: storedDates, baseTemplate: storedBaseTemplate, projectDocs: storedProjectDocs, subitems: storedSubitems,
     orphanDone, orphanSchedule,
     done, schedule, lastUpdated
   };
@@ -1357,6 +1397,7 @@ let appState = null;
 let activeSection = 'obras'; // 'obras' | 'calendario' | 'prestadores' | 'arquivadas'
 let activeEmployee = null;
 let activeSala = null;
+let organizeSala = null; // sala cujas equipes estão sendo reordenadas (modo "Organizar equipes")
 
 function isPurchaseTask(text){
   return /compr/i.test(text);
@@ -1409,6 +1450,267 @@ function setTaskDone(state, key, doneValue){
  * Projetos por sala: lista de { name, url } (links de visualização, ex.: Google Drive).
  * Aparecem no painel "Projetos" à direita da sala.
  */
+/**
+ * Ordem manual das equipes (colunas) dentro de cada sala: { sala: [equipe, equipe, ...] }.
+ * Equipes que não estão na lista (novas) aparecem depois, na ordem de sempre.
+ */
+function normalizeTeamOrder(raw){
+  const out = {};
+  Object.keys(raw || {}).forEach(sala => {
+    const v = raw[sala];
+    const arr = Array.isArray(v) ? v : Object.values(v || {});
+    const clean = Array.from(new Set(arr.filter(x => typeof x === 'string' && x)));
+    if (clean.length) out[sala] = clean;
+  });
+  return out;
+}
+function orderedTeams(state, sala, list){
+  const order = (state.teamOrder && state.teamOrder[sala]) || [];
+  const pos = n => { const i = order.indexOf(n); return i < 0 ? 1e9 : i; };
+  return list.map((e, i) => ({ e, i })).sort((a, b) => (pos(a.e) - pos(b.e)) || (a.i - b.i)).map(x => x.e);
+}
+/** Move a equipe de posição na lista exibida (from → to) e grava a ordem completa da sala. */
+function reorderTeams(state, sala, currentList, from, to){
+  if (from === to || from < 0 || to < 0 || from >= currentList.length || to >= currentList.length) return false;
+  const list = currentList.slice();
+  const [moved] = list.splice(from, 1);
+  list.splice(to, 0, moved);
+  if (!state.teamOrder) state.teamOrder = {};
+  state.teamOrder[sala] = list;
+  return true;
+}
+/* ---------- "Copiar planejamento": a sala vira um texto (formato WhatsApp) ---------- */
+const COPY_OPTS_KEY = 'checklist-copy-plan-opts';
+const COPY_OPTS_DEFAULT = { subitens: false, prazo: false, progresso: false, dias: false, futuras: false, concluidas: false };
+function getCopyOpts(){
+  try{ return Object.assign({}, COPY_OPTS_DEFAULT, JSON.parse(localStorage.getItem(COPY_OPTS_KEY) || '{}')); }
+  catch(e){ return Object.assign({}, COPY_OPTS_DEFAULT); }
+}
+function setCopyOpts(o){ try{ localStorage.setItem(COPY_OPTS_KEY, JSON.stringify(o)); }catch(e){} }
+/** Equipes da sala (na ordem escolhida em "Organizar equipes") que têm alguma atividade. */
+function teamsOfSala(state, sala){
+  return orderedTeams(state, sala,
+    employeesFromSeed(state.seed).filter(emp => ((state.seed[sala] || {})[emp] || []).length > 0));
+}
+/* ---------- período da semana (mini calendário do "Copiar planejamento") ---------- */
+function ymdOf(d){ const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function dateOfYmd(s){ const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDaysYmd(s, n){ const d = dateOfYmd(s); d.setDate(d.getDate() + n); return ymdOf(d); }
+function mondayOfYmd(s){ const d = dateOfYmd(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymdOf(d); }
+function dmOf(s){ return s.slice(8, 10) + '/' + s.slice(5, 7); }
+/** Semana de segunda a sexta. offset 0 = esta semana, 1 = a próxima. */
+function workWeek(offset){ const mon = addDaysYmd(mondayOfYmd(ymdOf(new Date())), 7 * (offset || 0)); return { start: mon, end: addDaysYmd(mon, 4) }; }
+/** Padrão: de segunda a sexta, esta semana; no sábado e no domingo, a semana seguinte. */
+function defaultPlanPeriod(){ const dow = new Date().getDay(); return workWeek(dow === 0 || dow === 6 ? 1 : 0); }
+function planPeriodLabel(period){
+  if (!period || !period.start) return '';
+  if (!period.end || period.end === period.start) return dmOf(period.start);
+  return dmOf(period.start) + ' a ' + dmOf(period.end);
+}
+let lastPlanPeriod = null; // lembra o período escolhido enquanto a página está aberta
+
+/**
+ * Texto do planejamento no modelo:
+ *   *PLANEJAMENTO SEMANAL SALA 23/11 a 27/11*
+ *   (linha em branco)
+ *   *Equipe*
+ *   - atividade
+ *   (linha em branco entre as equipes)
+ * Por padrão só entram as atividades atuais e pendentes.
+ */
+/** Linhas "- atividade" de uma equipe numa sala, conforme as opções escolhidas. */
+function planTaskLines(state, emp, sala, opts){
+  const lines = [];
+  ((state.seed[sala] || {})[emp] || []).map(taskInfo).forEach(({ text }) => {
+    const key = taskKey(emp, sala, text);
+    const fut = isFuture(state, key), dn = !!state.done[key];
+    if (fut && !opts.futuras) return;
+    if (!fut && dn && !opts.concluidas) return;
+    const extra = [];
+    if (opts.dias){
+      const d = (state.schedule[key] || []).map(c => (DAYS.find(x => x.code === c) || {}).label).filter(Boolean);
+      if (d.length) extra.push(d.join(', '));
+    }
+    if (opts.prazo){
+      const { start, end } = getTaskDates(state, key);
+      if (start && end) extra.push(formatDateBR(start) + ' a ' + formatDateBR(end));
+      else if (end) extra.push('até ' + formatDateBR(end));
+      else if (start) extra.push('início ' + formatDateBR(start));
+    }
+    if (opts.progresso && !dn && !fut){ const p = getProgress(state, key); if (p) extra.push(p + '%'); }
+    if (fut) extra.push('futura');
+    lines.push('- ' + (dn ? '✓ ' : '') + text + (extra.length ? ' (' + extra.join(' · ') + ')' : ''));
+    if (opts.subitens){
+      getSubitems(state, key).forEach(sub => lines.push('   - ' + (sub.done ? '✓ ' : '') + sub.text));
+    }
+  });
+  return lines;
+}
+function planTitle(name, period){
+  const label = planPeriodLabel(period);
+  return '*PLANEJAMENTO SEMANAL ' + String(name).toLocaleUpperCase('pt-BR') + (label ? ' ' + label : '') + '*';
+}
+function buildPlanText(state, sala, opts, teams, period){
+  opts = opts || COPY_OPTS_DEFAULT;
+  const chosen = teams || teamsOfSala(state, sala);
+  const blocks = [];
+  teamsOfSala(state, sala).filter(t => chosen.includes(t)).forEach(emp => {
+    const lines = planTaskLines(state, emp, sala, opts);
+    if (lines.length) blocks.push(['*' + emp + '*'].concat(lines).join('\n'));
+  });
+  return planTitle(sala, period) + '\n\n' + (blocks.length ? blocks.join('\n\n') : 'Nenhuma atividade pendente.');
+}
+/** Salas (não arquivadas) em que o prestador/equipe tem atividades. */
+function salasOfEmployee(state, employee){
+  return Object.keys(state.seed).filter(sala => !state.archived[sala] && ((state.seed[sala] || {})[employee] || []).length > 0);
+}
+/** Mesmo modelo, para a aba Prestadores: o título leva o nome do prestador e os blocos são as salas. */
+function buildEmployeePlanText(state, employee, opts, salas, period){
+  opts = opts || COPY_OPTS_DEFAULT;
+  const chosen = salas || salasOfEmployee(state, employee);
+  const blocks = [];
+  salasOfEmployee(state, employee).filter(sl => chosen.includes(sl)).forEach(sala => {
+    const lines = planTaskLines(state, employee, sala, opts);
+    if (lines.length) blocks.push(['*' + sala + '*'].concat(lines).join('\n'));
+  });
+  return planTitle(employee, period) + '\n\n' + (blocks.length ? blocks.join('\n\n') : 'Nenhuma atividade pendente.');
+}
+async function copyToClipboard(text, fallbackEl){
+  try{
+    if (navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); return true; }
+  }catch(e){}
+  try{
+    fallbackEl.focus(); fallbackEl.select();
+    return document.execCommand('copy');
+  }catch(e){ return false; }
+}
+/* ---------- seletor de período (mini calendário) — usado no "Copiar planejamento" e no "Baixar imagem" ---------- */
+function periodPickerHtml(prefix){
+  return `
+    <div class="modal-field">
+      <label>Período da semana <span class="period-label" id="${prefix}period-label"></span></label>
+      <div class="period-row">
+        <button type="button" class="mode-btn" id="${prefix}period-this">Esta semana</button>
+        <button type="button" class="mode-btn" id="${prefix}period-next">Próxima semana</button>
+        <button type="button" class="mode-btn" id="${prefix}period-none">Sem período</button>
+      </div>
+      <div class="mini-cal" id="${prefix}mini-cal"></div>
+      <div class="modal-hint">Clique no primeiro e no último dia. Para recomeçar, clique de novo em qualquer dia.</div>
+    </div>`;
+}
+/** Liga o mini calendário (já no modal). O período escolhido fica lembrado enquanto a página está aberta. */
+function mountPeriodPicker(prefix, onChange){
+  const $ = id => document.getElementById(prefix + id);
+  let period = lastPlanPeriod ? Object.assign({}, lastPlanPeriod) : defaultPlanPeriod();
+  let calMonth = (period.start || ymdOf(new Date())).slice(0, 7);
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const changed = () => { lastPlanPeriod = Object.assign({}, period); if (onChange) onChange(period); };
+  const drawCal = () => {
+    const cal = $('mini-cal');
+    const [y, m] = calMonth.split('-').map(Number);
+    const first = calMonth + '-01';
+    const gridStart = mondayOfYmd(first);
+    const today = ymdOf(new Date());
+    const lo = period.start, hi = period.end || period.start;
+    let html = `<div class="mini-cal-head"><button type="button" data-nav="-1" aria-label="Mês anterior">◀</button><span>${MESES[m - 1].charAt(0).toUpperCase() + MESES[m - 1].slice(1)} ${y}</span><button type="button" data-nav="1" aria-label="Próximo mês">▶</button></div>`;
+    html += '<div class="mini-cal-grid">' + ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<div class="mini-cal-dow">${x}</div>`).join('');
+    for (let i = 0; i < 42; i++){
+      const d = addDaysYmd(gridStart, i);
+      if (i === 35 && d.slice(0, 7) !== calMonth) break; // não mostra a 6ª linha se ela for toda do mês seguinte
+      const cls = ['mini-cal-day'];
+      if (d.slice(0, 7) !== calMonth) cls.push('out');
+      if (lo && d >= lo && d <= hi) cls.push(d === lo || d === hi ? 'edge' : 'in-range');
+      if (d === today) cls.push('today');
+      html += `<button type="button" class="${cls.join(' ')}" data-day="${d}">${Number(d.slice(8))}</button>`;
+    }
+    cal.innerHTML = html + '</div>';
+    cal.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
+      const dt = new Date(y, m - 1 + Number(b.dataset.nav), 1);
+      calMonth = ymdOf(dt).slice(0, 7); drawCal();
+    });
+    cal.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
+      const d = b.dataset.day;
+      if (!period.start || period.end) period = { start: d, end: null };
+      else if (d < period.start) period = { start: d, end: period.start };
+      else period = { start: period.start, end: d };
+      drawCal(); changed();
+    });
+    $('period-label').textContent = planPeriodLabel(period) ? '· ' + planPeriodLabel(period) : '· sem período';
+  };
+  const setPeriod = p => { period = p; if (p.start) calMonth = p.start.slice(0, 7); drawCal(); changed(); };
+  $('period-this').onclick = () => setPeriod(workWeek(0));
+  $('period-next').onclick = () => setPeriod(workWeek(1));
+  $('period-none').onclick = () => setPeriod({ start: null, end: null });
+  drawCal();
+  return { get: () => Object.assign({}, period) };
+}
+
+/**
+ * Janela "Copiar planejamento". Serve à sala (blocos = equipes) e ao prestador (blocos = salas).
+ * cfg: { title, groupLabel, groups: [nomes], build(opts, gruposEscolhidos, periodo) → texto }
+ */
+function showCopyPlanDialog(cfg){
+  const groups = cfg.groups;
+  const opts = getCopyOpts();
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const OPT_LABELS = [
+    ['subitens', 'Subitens'], ['dias', 'Dias da semana'], ['prazo', 'Prazos'],
+    ['progresso', 'Progresso (%)'], ['futuras', 'Atividades futuras'], ['concluidas', 'Atividades concluídas']
+  ];
+  openModal(`
+    <h3>Copiar planejamento — ${esc(cfg.title)}</h3>
+    ${periodPickerHtml('')}
+    <div class="modal-field">
+      <label>${esc(cfg.groupLabel)}</label>
+      <div class="copy-checks" id="copy-teams">${groups.map((t, i) => `<label class="copy-check"><input type="checkbox" data-team="${i}" checked /> ${esc(t)}</label>`).join('')}</div>
+    </div>
+    <div class="modal-field">
+      <label>Incluir também</label>
+      <div class="copy-checks" id="copy-opts">${OPT_LABELS.map(([k, l]) => `<label class="copy-check"><input type="checkbox" data-opt="${k}" ${opts[k] ? 'checked' : ''} /> ${l}</label>`).join('')}</div>
+    </div>
+    <div class="modal-field">
+      <label for="copy-preview">Texto (você pode ajustar antes de copiar)</label>
+      <textarea id="copy-preview" rows="12" class="copy-preview"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="copy-close">Fechar</button>
+      <button class="modal-btn modal-btn-confirm" id="copy-go">📋 Copiar texto</button>
+    </div>
+  `);
+  const prev = document.getElementById('copy-preview');
+  const goBtn = document.getElementById('copy-go');
+  const picker = mountPeriodPicker('', () => refresh());
+  const refresh = () => {
+    const o = Object.assign({}, COPY_OPTS_DEFAULT);
+    document.querySelectorAll('#copy-opts input').forEach(c => { o[c.dataset.opt] = c.checked; });
+    setCopyOpts(o);
+    const chosen = [];
+    document.querySelectorAll('#copy-teams input').forEach(c => { if (c.checked) chosen.push(groups[Number(c.dataset.team)]); });
+    const period = picker.get();
+    lastPlanPeriod = Object.assign({}, period);
+    prev.value = cfg.build(o, chosen, period);
+    goBtn.textContent = '📋 Copiar texto';
+  };
+  document.querySelectorAll('#copy-teams input, #copy-opts input').forEach(c => c.addEventListener('change', refresh));
+  refresh();
+  document.getElementById('copy-close').onclick = closeModal;
+  goBtn.onclick = async () => {
+    const ok = await copyToClipboard(prev.value, prev);
+    goBtn.textContent = ok ? '✓ Copiado!' : 'Selecione o texto e copie (Ctrl+C)';
+  };
+}
+function showCopyPlanModal(sala){
+  showCopyPlanDialog({
+    title: sala, groupLabel: 'Equipes', groups: teamsOfSala(appState, sala),
+    build: (o, chosen, period) => buildPlanText(appState, sala, o, chosen, period)
+  });
+}
+function showCopyEmployeePlanModal(employee){
+  showCopyPlanDialog({
+    title: employee, groupLabel: 'Salas', groups: salasOfEmployee(appState, employee),
+    build: (o, chosen, period) => buildEmployeePlanText(appState, employee, o, chosen, period)
+  });
+}
 function normalizeProjectDocs(raw){
   const out = {};
   Object.keys(raw || {}).forEach(sala => {
@@ -2279,7 +2581,7 @@ function renderFutureBlock(blockId, items){
   return block;
 }
 
-function renderGroupCard(state, groupTitle, rawTasks, func, sala){
+function renderGroupCard(state, groupTitle, rawTasks, func, sala, org){
   const card = document.createElement('div');
   card.className = 'sala-card';
 
@@ -2291,8 +2593,30 @@ function renderGroupCard(state, groupTitle, rawTasks, func, sala){
 
   const head = document.createElement('div');
   head.className = 'sala-head';
-  head.innerHTML = `<h3>${groupTitle}</h3><span class="sala-count">${groupDone}/${currentTasks.length}</span>`;
+  head.innerHTML = `<h3>${groupTitle}</h3>` +
+    (org ? `<span class="team-move no-capture"><button type="button" class="team-left" title="Mover para antes" aria-label="Mover equipe para antes"${org.index === 0 ? ' disabled' : ''}>◀</button><button type="button" class="team-right" title="Mover para depois" aria-label="Mover equipe para depois"${org.index === org.total - 1 ? ' disabled' : ''}>▶</button></span>` : '') +
+    `<span class="sala-count">${groupDone}/${currentTasks.length}</span>`;
   card.appendChild(head);
+  if (org){
+    head.querySelector('.team-left').onclick = () => org.onMove(org.index, org.index - 1);
+    head.querySelector('.team-right').onclick = () => org.onMove(org.index, org.index + 1);
+    // arrastar e soltar (computador)
+    card.draggable = true;
+    card.dataset.teamIndex = String(org.index);
+    card.addEventListener('dragstart', ev => {
+      card.classList.add('dragging');
+      try{ ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(org.index)); }catch(e){}
+      org.dragFrom = org.index; org.setDrag(org.index);
+    });
+    card.addEventListener('dragend', () => { card.classList.remove('dragging'); document.querySelectorAll('.sala-card.drag-over').forEach(c => c.classList.remove('drag-over')); });
+    card.addEventListener('dragover', ev => { ev.preventDefault(); card.classList.add('drag-over'); });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+    card.addEventListener('drop', ev => {
+      ev.preventDefault(); card.classList.remove('drag-over');
+      const from = org.getDrag();
+      if (from !== null && from !== undefined) org.onMove(from, org.index);
+    });
+  }
 
   const list = document.createElement('ul');
   list.className = 'task-list';
@@ -2663,17 +2987,58 @@ function renderSalaDetail(state, sala, isArchivedView){
   };
   actionsLeft.appendChild(archiveBtn);
 
+  const employeesInSala = orderedTeams(state, sala,
+    employeesFromSeed(state.seed).filter(emp => (state.seed[sala][emp] || []).length > 0));
+  const organizing = organizeSala === sala && employeesInSala.length > 1;
+
+  if (employeesInSala.length > 0){
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'archive-btn copy-plan-btn no-capture';
+    copyBtn.textContent = '📋 Copiar planejamento';
+    copyBtn.onclick = () => showCopyPlanModal(sala);
+    actionsLeft.appendChild(copyBtn);
+  }
+
+  if (employeesInSala.length > 1){
+    const orgBtn = document.createElement('button');
+    orgBtn.className = 'archive-btn organize-btn no-capture' + (organizing ? ' active' : '');
+    orgBtn.textContent = organizing ? '✓ Concluir organização' : '⇅ Organizar equipes';
+    orgBtn.onclick = () => { organizeSala = organizing ? null : sala; render(); };
+    actionsLeft.appendChild(orgBtn);
+  }
+
+  if (organizing){
+    const hint = document.createElement('div');
+    hint.className = 'organize-hint no-capture';
+    hint.textContent = 'Use as setas ◀ ▶ (ou arraste a coluna) para escolher a ordem das equipes nesta sala. A ordem é salva automaticamente.';
+    contentEl.appendChild(hint);
+  }
+
   const board = document.createElement('div');
-  board.className = 'sala-board';
+  board.className = 'sala-board' + (organizing ? ' organizing' : '');
   let anyEmployee = false;
 
-  const employeesInSala = employeesFromSeed(state.seed).filter(emp => (state.seed[sala][emp] || []).length > 0);
+  let dragFrom = null;
+  const moveTeam = async (from, to) => {
+    const before = state.teamOrder && state.teamOrder[sala] ? state.teamOrder[sala].slice() : null;
+    if (!reorderTeams(state, sala, employeesInSala, from, to)) return;
+    const ok = await saveState(state);
+    if (!ok){
+      if (before) state.teamOrder[sala] = before; else delete state.teamOrder[sala];
+      alert('Não foi possível salvar agora. Tente novamente em instantes.');
+    }
+    render();
+  };
 
-  employeesInSala.forEach(emp => {
+  employeesInSala.forEach((emp, index) => {
     const tasks = state.seed[sala][emp] || [];
     if (tasks.length === 0) return;
     anyEmployee = true;
-    const card = renderGroupCard(state, emp, tasks, emp, sala);
+    const org = organizing ? {
+      index, total: employeesInSala.length, onMove: moveTeam,
+      setDrag: i => { dragFrom = i; }, getDrag: () => dragFrom
+    } : null;
+    const card = renderGroupCard(state, emp, tasks, emp, sala, org);
     board.appendChild(card);
   });
 
@@ -2718,6 +3083,20 @@ function renderEmployeeDetail(state, employee){
     <div class="pct">${done}/${total} tarefas</div>
   `;
   contentEl.appendChild(progressEl);
+
+  if (salasOfEmployee(state, employee).length > 0){
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'sala-actions-row no-capture';
+    const actionsLeft = document.createElement('div');
+    actionsLeft.className = 'sala-actions-left';
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'archive-btn copy-plan-btn no-capture';
+    copyBtn.textContent = '📋 Copiar checklist';
+    copyBtn.onclick = () => showCopyEmployeePlanModal(employee);
+    actionsLeft.appendChild(copyBtn);
+    actionsRow.appendChild(actionsLeft);
+    contentEl.appendChild(actionsRow);
+  }
 
   let anyRoom = false;
   const board = document.createElement('div');
@@ -3347,6 +3726,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function render(){
+  if (organizeSala && (activeSala !== organizeSala || activeSection === 'calendario')) organizeSala = null;
   lastRenderDay = localDateStr(0);
   if (!appState) return;
   renderHeaderProgress(appState);
@@ -3371,6 +3751,16 @@ document.getElementById('download-img-btn').addEventListener('click', async () =
         // o painel de projetos não sai na imagem — e a coluna dele também não fica em branco
         doc.querySelectorAll('.projects-panel').forEach(el => { el.style.display = 'none'; });
         doc.querySelectorAll('.sala-layout').forEach(el => { el.style.display = 'block'; });
+        // o html2canvas não desenha <input type=range> (saía um "∩"): troca por uma barra simples
+        doc.querySelectorAll('.progress-slider').forEach(inp => {
+          const v = Math.max(0, Math.min(100, Number(inp.value) || 0));
+          const track = doc.createElement('div');
+          track.style.cssText = 'flex:1;min-width:0;height:6px;border-radius:3px;background:var(--track-bg);overflow:hidden;';
+          const fill = doc.createElement('div');
+          fill.style.cssText = 'height:100%;border-radius:3px;width:' + v + '%;background:' + (v === 100 ? '#16A34A' : 'var(--gold)') + ';';
+          track.appendChild(fill);
+          inp.parentNode.replaceChild(track, inp);
+        });
       }
     });
     let label = 'checklist';
